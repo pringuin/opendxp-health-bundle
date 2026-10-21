@@ -11,9 +11,10 @@ use Throwable;
 /**
  * Compares the running PHP version against its end-of-life date and warns
  * before, and reports critical after, the version stops receiving security
- * fixes. The built-in EOL dates (security support end, per php.net) can be
- * extended or overridden via configuration for versions released after this
- * bundle.
+ * fixes. It also reports critical when the running patch release is older than
+ * the latest known security release of its minor version. The built-in EOL
+ * dates and minimum secure versions (per php.net) can be extended or overridden
+ * via configuration for releases published after this bundle.
  */
 final class PhpVersionCheck implements HealthCheckInterface
 {
@@ -30,12 +31,22 @@ final class PhpVersionCheck implements HealthCheckInterface
         '8.5' => '2029-12-31',
     ];
 
+    /** Latest security release per minor version, per php.net (security advisory of 2026-10-21). */
+    private const array DEFAULT_MINIMUM_SECURE_VERSIONS = [
+        '8.2' => '8.2.35',
+        '8.3' => '8.3.36',
+        '8.4' => '8.4.27',
+        '8.5' => '8.5.12',
+    ];
+
     /**
      * @param array<string, string> $eolDates minor version (e.g. "8.3") => EOL date (Y-m-d); merged over the defaults
+     * @param array<string, string> $minimumSecureVersions minor version (e.g. "8.3") => lowest release without known vulnerabilities (e.g. "8.3.36"); merged over the defaults
      */
     public function __construct(
         private readonly array $eolDates = [],
         private readonly int $warningDays = 90,
+        private readonly array $minimumSecureVersions = [],
     ) {
     }
 
@@ -91,6 +102,33 @@ final class PhpVersionCheck implements HealthCheckInterface
                     abs($daysUntilEol)
                 ),
             );
+        }
+
+        $minimumSecureVersion = [...self::DEFAULT_MINIMUM_SECURE_VERSIONS, ...$this->minimumSecureVersions][$minorVersion] ?? null;
+        if ($minimumSecureVersion !== null) {
+            if (preg_match('/^\d+\.\d+\.\d+$/', $minimumSecureVersion) !== 1) {
+                return new CheckResult(
+                    $this->getName(),
+                    $this->getLabel(),
+                    HealthStatus::WARNING,
+                    sprintf('Configured minimum secure version "%s" for PHP %s is not a valid x.y.z version.', $minimumSecureVersion, $minorVersion),
+                );
+            }
+
+            // PHP_VERSION may carry a distribution suffix (e.g. "8.3.6-1ubuntu1"), so compare the plain release.
+            $runningRelease = sprintf('%d.%d.%d', PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION);
+            if (version_compare($runningRelease, $minimumSecureVersion, '<')) {
+                return new CheckResult(
+                    $this->getName(),
+                    $this->getLabel(),
+                    HealthStatus::CRITICAL,
+                    sprintf(
+                        'PHP %s has known security vulnerabilities. Update to %s or later.',
+                        PHP_VERSION,
+                        $minimumSecureVersion
+                    ),
+                );
+            }
         }
 
         if ($daysUntilEol <= $this->warningDays) {

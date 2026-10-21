@@ -25,7 +25,7 @@ admin UI, stores the latest report for display in the admin and optionally sends
 | Cache | `cache` | Write/read/remove round-trip against the OpenDXP cache to detect a broken backend (critical) |
 | Backup Age | `backup_age` | Age of the newest backup file in a configured directory (warning/critical); does nothing without a configured directory |
 | Composer Outdated | `composer_outdated` | Outdated direct dependencies from `composer outdated --direct`, highlighting watched packages (e.g. OpenDXP core) and major-version lag (warning) |
-| PHP Version | `php_version` | Running PHP version against its end-of-life date (warning before, critical after EOL) |
+| PHP Version | `php_version` | Running PHP version against its end-of-life date (warning before, critical after EOL) and the latest security release of its minor version (critical when older) |
 | Writable Paths | `writable_paths` | Configured directories (var/ subdirs, asset storage) not writable by the current user (critical) or missing (warning) |
 
 Additional checks can be added by implementing
@@ -148,6 +148,7 @@ pringuin_opendxp_health:
             enabled: true
             warning_days: 90                # warn this many days before the PHP EOL date
             eol_dates: {}                   # override/extend the built-in EOL table, e.g. { '8.5': '2029-12-31' }
+            minimum_secure_versions: {}     # override/extend the built-in security releases, e.g. { '8.4': '8.4.27' }
         writable_paths:
             enabled: true
             paths: [var/cache, var/log, var/tmp, public/var]

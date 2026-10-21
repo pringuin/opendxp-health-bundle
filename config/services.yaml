@@ -142,6 +142,7 @@ services:
         arguments:
             $eolDates: '%pringuin_opendxp_health.check.php_version.eol_dates%'
             $warningDays: '%pringuin_opendxp_health.check.php_version.warning_days%'
+            $minimumSecureVersions: '%pringuin_opendxp_health.check.php_version.minimum_secure_versions%'
 
     Pringuin\OpenDxpHealthBundle\Check\WritablePathsCheck:
         arguments:
